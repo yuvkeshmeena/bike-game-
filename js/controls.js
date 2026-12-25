@@ -183,6 +183,8 @@ export function createBikeInputController(customBindings = null) {
   function bindButton(el, action, onPress = null) {
     if (!el) return;
     el.addEventListener('contextmenu', (e) => e.preventDefault());
+    el.addEventListener('selectstart', (e) => e.preventDefault());
+    el.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
     el.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       e.preventDefault();
