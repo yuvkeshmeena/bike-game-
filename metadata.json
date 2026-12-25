@@ -1,0 +1,6 @@
+{
+  "name": "REAL BIKE SIMULATOR",
+  "description": "A standalone 3D sports motorcycle simulator built with HTML5, CSS3, vanilla JavaScript, and Three.js featuring procedural PBR graphics, an open highway city environment, garage customization, and responsive real-time riding physics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
