@@ -1009,7 +1009,7 @@ export function createWorld(scene, textures, roadCurve) {
       disposeGeos.push(wGeo);
       group.add(new THREE.Mesh(wGeo, whiteLineMat));
 
-      for (const laneDiv of [1, 2]) {
+      for (const laneDiv of [1, 2, 3]) {
         for (let ds = sStart + 5; ds < sEnd; ds += 10) {
           const sm = roadCurve.sampleAt(ds);
           const dash = new THREE.Mesh(sharedGeos.dashQuad, whiteLineMat);
@@ -1074,6 +1074,41 @@ export function createWorld(scene, textures, roadCurve) {
         const wallMesh = new THREE.Mesh(wallGeo, rockDarkMat);
         wallMesh.receiveShadow = true;
         group.add(wallMesh);
+      }
+
+      // Procedural arched Highway Tunnel on alternating mountain chunks (wide 4-lane clearance!)
+      if (chunkIdx % 2 === 1) {
+        const tunnelWallH = 7.4;
+        for (let ts = sStart + 8; ts <= sEnd - 8; ts += 16) {
+          const sm = roadCurve.sampleAt(ts);
+          const arch = new THREE.Group();
+          const leftP = new THREE.Mesh(sharedGeos.unitBox, concreteMat);
+          leftP.scale.set(1.6, tunnelWallH, 16.4);
+          leftP.position.set(-(halfRoad + 1.4), tunnelWallH * 0.5, 0);
+          arch.add(leftP);
+
+          const rightP = new THREE.Mesh(sharedGeos.unitBox, concreteMat);
+          rightP.scale.set(1.6, tunnelWallH, 16.4);
+          rightP.position.set(halfRoad + 1.4, tunnelWallH * 0.5, 0);
+          arch.add(rightP);
+
+          const roof = new THREE.Mesh(sharedGeos.unitBox, rockDarkMat);
+          roof.scale.set(halfRoad * 2 + 5.6, 1.8, 16.4);
+          roof.position.set(0, tunnelWallH + 0.6, 0);
+          arch.add(roof);
+
+          // Glowing overhead tunnel ceiling light strip
+          const stripMat = new THREE.MeshBasicMaterial({ color: 0xffd27d });
+          for (const lx of [-halfRoad * 0.45, halfRoad * 0.45]) {
+            const strip = new THREE.Mesh(sharedGeos.unitBox, stripMat);
+            strip.scale.set(0.42, 0.14, 7.2);
+            strip.position.set(lx, tunnelWallH - 0.18, 0);
+            arch.add(strip);
+          }
+
+          placeOnCurve(arch, sm, 0, 0);
+          group.add(arch);
+        }
       }
 
       for (let rs = sStart + 10; rs < sEnd; rs += 18) {

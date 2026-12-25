@@ -1972,3 +1972,124 @@ body {
   }
 }
 
+/* =========================================================
+   RACING MODE — Menu Button, 3-2-1-GO Countdown, HUD & Finish
+   ========================================================= */
+.btn-race-mode {
+  background: linear-gradient(135deg, #22c55e 0%, #15803d 100%);
+  color: #052e16;
+  border: 1.5px solid rgba(134, 239, 172, 0.85);
+  box-shadow: 0 8px 24px rgba(34, 197, 94, 0.28);
+}
+
+.btn-race-mode:hover {
+  background: linear-gradient(135deg, #4ade80 0%, #16a34a 100%);
+}
+
+.race-hud {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: rgba(13, 17, 24, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+  z-index: 10;
+  pointer-events: none;
+}
+
+.race-hud-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 56px;
+}
+
+.race-hud-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.race-hud-val {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.1;
+}
+
+.race-hud-val.accent {
+  color: #4ade80;
+}
+
+.race-hud-divider {
+  width: 1px;
+  height: 26px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.race-countdown {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-family: var(--font-display);
+  font-size: clamp(64px, 14vw, 120px);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #fde047;
+  text-shadow: 0 6px 32px rgba(0, 0, 0, 0.72), 0 0 28px rgba(250, 204, 21, 0.55);
+  z-index: 18;
+  pointer-events: none;
+}
+
+.race-countdown.go {
+  color: #4ade80;
+  text-shadow: 0 6px 32px rgba(0, 0, 0, 0.72), 0 0 34px rgba(34, 197, 94, 0.78);
+}
+
+.race-finish-pos {
+  font-family: var(--font-display);
+  font-size: 38px;
+  font-weight: 900;
+  color: #4ade80;
+  text-align: center;
+  margin-bottom: 4px;
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .race-hud {
+    top: max(8px, env(safe-area-inset-top));
+    padding: 5px 12px;
+    gap: 10px;
+  }
+
+  .race-hud-item {
+    min-width: 48px;
+  }
+
+  .race-hud-val {
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 520px) {
+  .race-hud {
+    top: 62px;
+    padding: 6px 10px;
+    gap: 8px;
+  }
+
+  .race-hud-val {
+    font-size: 15px;
+  }
+}
+

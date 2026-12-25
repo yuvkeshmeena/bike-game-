@@ -34,6 +34,7 @@ export function createBikeInputController(customBindings = null) {
     tuck: false,
     sharpTurn: false,
     horn: false,
+    fire: false,
   };
 
   // Multi-pointer map: pointerId -> { action, el, pointerType }
@@ -51,6 +52,7 @@ export function createBikeInputController(customBindings = null) {
     tuck: false,
     sharpTurn: false,
     horn: false,
+    fire: false,
     freeSpinMode: false, // Toggleable continuous 360° yaw spin mode
   };
 
@@ -82,6 +84,7 @@ export function createBikeInputController(customBindings = null) {
     state.tuck = kbState.tuck || heldTouch('tuck');
     state.sharpTurn = kbState.sharpTurn || heldTouch('sharpTurn');
     state.horn = kbState.horn || heldTouch('horn');
+    state.fire = kbState.fire || heldTouch('fire');
   }
 
   function findActionsForCode(code) {

@@ -22,10 +22,10 @@ function wrapAngleRad(angle) {
 
 export function createBikePhysics(roadCurve = null) {
   const state = {
-    x: ROAD_CONFIG.allLaneCenters[4], // Lateral offset d from road centerline
+    x: ROAD_CONFIG.allLaneCenters[5], // Lateral offset d from road centerline
     z: 0, // Negative arc-length -s (kept for backward compatibility)
     s: 0, // Forward distance along curved road centerline (meters)
-    worldX: ROAD_CONFIG.allLaneCenters[4],
+    worldX: ROAD_CONFIG.allLaneCenters[5],
     worldZ: 0,
     heading: 0,
     yawOffset: 0, // Independent 360° yaw offset relative to road tangent (wrapped [-PI, PI])
@@ -88,7 +88,7 @@ export function createBikePhysics(roadCurve = null) {
   }
 
   function reset() {
-    state.x = ROAD_CONFIG.allLaneCenters[4];
+    state.x = ROAD_CONFIG.allLaneCenters[5];
     state.z = 0;
     state.s = 0;
     state.yawOffset = 0;
@@ -132,14 +132,15 @@ export function createBikePhysics(roadCurve = null) {
     syncWorldPose();
   }
 
-  function applyDeflection(pushDir, speedRetain = PHYSICS_CONFIG.sideSwipeSpeedRetain, impulseY = -1.2) {
+  function applyDeflection(pushDir, speedRetain = PHYSICS_CONFIG.sideSwipeSpeedRetain, impulseY = -1.2, stabilityMul = 1.0) {
     const dir = pushDir >= 0 ? 1 : -1;
-    state.vx = dir * 6.8;
-    state.x += dir * 0.42;
-    state.speedMs = Math.max(4, state.speedMs * speedRetain);
-    state.suspensionVel += impulseY;
-    state.pitchVel -= 0.55;
-    state.leanAngle = THREE.MathUtils.clamp(state.leanAngle - dir * 0.24, -0.75, 0.75);
+    const stab = Math.max(0.6, stabilityMul || 1.0);
+    state.vx = (dir * 6.8) / stab;
+    state.x += (dir * 0.42) / stab;
+    state.speedMs = Math.max(4, state.speedMs * THREE.MathUtils.lerp(speedRetain, 0.92, Math.min(0.7, (stab - 1) * 0.7)));
+    state.suspensionVel += impulseY / stab;
+    state.pitchVel -= 0.55 / stab;
+    state.leanAngle = THREE.MathUtils.clamp(state.leanAngle - (dir * 0.24) / stab, -0.75, 0.75);
 
     // Keep safely clamped inside highway lanes so bike can never get stuck outside
     const minX = ROAD_CONFIG.medianWidth / 2 + 0.85;
@@ -193,6 +194,8 @@ export function createBikePhysics(roadCurve = null) {
     const accelMul = bikeSpec && bikeSpec.accelMul ? bikeSpec.accelMul : 1.0;
     const steerMul = bikeSpec && bikeSpec.steerMul ? bikeSpec.steerMul : 1.0;
     const brakeMul = bikeSpec && bikeSpec.brakeMul ? bikeSpec.brakeMul : 1.0;
+    const stabilityMul = bikeSpec && bikeSpec.stabilityMul ? bikeSpec.stabilityMul : 1.0;
+    const isCar = Boolean(bikeSpec && bikeSpec.isCar);
 
     // Decide whether LEFT/RIGHT performs independent continuous 360° yaw spin:
     // Active whenever Free 360° mode is on, stationary/slow, reversing, or holding handbrake!
@@ -379,7 +382,7 @@ export function createBikePhysics(roadCurve = null) {
         sharpMul;
 
       if (inCurve && state.speedMs > 12) {
-        const centForce = kappa * state.speedMs * state.speedMs * TURN_CONFIG.centrifugalStrength;
+        const centForce = (kappa * state.speedMs * state.speedMs * TURN_CONFIG.centrifugalStrength) / Math.max(0.8, stabilityMul);
         targetVx += THREE.MathUtils.clamp(centForce, -8.5, 8.5);
       } else if (!roadCurve && zoneId === 'mountain' && state.speedMs > 18) {
         targetVx += Math.sin(state.z * 0.035) * 2.4 * Math.min(1, state.speedMs / 45);
@@ -420,18 +423,20 @@ export function createBikePhysics(roadCurve = null) {
       }
     }
 
-    // 6. Visual Kinematics: Counter-Steer Roll Lean + Natural Curve Lean
-    const maxLean = THREE.MathUtils.lerp(
-      PHYSICS_CONFIG.maxLeanRad,
-      PHYSICS_CONFIG.maxSharpLeanRad,
-      state.sharpTurnRatio
-    );
-    const curveLeanHint = spinActive ? 0 : THREE.MathUtils.clamp(kappa * state.speedMs * 0.72, -0.58, 0.58);
+    // 6. Visual Kinematics: Counter-Steer Roll Lean (subtle body roll for cars, deep lean for bikes)
+    const maxLean = isCar
+      ? 0.085
+      : THREE.MathUtils.lerp(
+          PHYSICS_CONFIG.maxLeanRad,
+          PHYSICS_CONFIG.maxSharpLeanRad,
+          state.sharpTurnRatio
+        );
+    const curveLeanHint = spinActive || isCar ? 0 : THREE.MathUtils.clamp(kappa * state.speedMs * 0.72, -0.58, 0.58);
     const leanFactor = spinActive ? THREE.MathUtils.clamp(absSpeed / 12, 0.08, 0.45) : THREE.MathUtils.clamp(state.speedMs / 15, 0.12, 1.0);
     const targetLean = THREE.MathUtils.clamp(
-      -steerInput * maxLean * leanFactor + curveLeanHint * 0.52,
-      -PHYSICS_CONFIG.maxSharpLeanRad,
-      PHYSICS_CONFIG.maxSharpLeanRad
+      isCar ? steerInput * maxLean * leanFactor : -steerInput * maxLean * leanFactor + curveLeanHint * 0.52,
+      isCar ? -0.11 : -PHYSICS_CONFIG.maxSharpLeanRad,
+      isCar ? 0.11 : PHYSICS_CONFIG.maxSharpLeanRad
     );
     state.leanAngle = THREE.MathUtils.damp(state.leanAngle, targetLean, state.sharpTurnRatio > 0.3 ? 11 : 9.2, dt);
 
@@ -440,7 +445,7 @@ export function createBikePhysics(roadCurve = null) {
       : THREE.MathUtils.clamp(-state.vx / Math.max(18, absSpeed), -0.26, 0.26);
     state.slipYaw = THREE.MathUtils.damp(state.slipYaw, targetSlipYaw, 10, dt);
 
-    if (Math.abs(state.leanAngle) > 0.7 && state.speedMs > 25) {
+    if (!isCar && Math.abs(state.leanAngle) > 0.7 && state.speedMs > 25) {
       state.kneeScrape = true;
     }
 

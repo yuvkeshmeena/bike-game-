@@ -6,29 +6,33 @@
 export const STORAGE_KEY = 'real_bike_simulator_save_v1';
 
 export const ROAD_CONFIG = {
-  laneCount: 6, // 3 lanes per side (divided highway)
-  laneWidth: 3.9,
+  laneCount: 8, // 4 wide lanes per direction (divided highway)
+  laneWidth: 3.85,
   shoulderWidth: 2.2,
-  medianWidth: 2.0,
-  halfCarriageWidth: 3 * 3.9 + 2.2, // 13.9m per direction from median edge
+  medianWidth: 2.2,
+  halfCarriageWidth: 4 * 3.85 + 2.2, // 17.6m per direction from median edge
   segmentLength: 100,
   segmentCount: 8, // 800m looping corridor
   get totalRoadHalfWidth() {
     return this.medianWidth / 2 + this.halfCarriageWidth;
   },
-  // Lane centers in world X (negative = left oncoming/fast lanes, positive = right forward lanes)
-  // Player rides primarily on the right carriageway (+X) but can cross median gap or roam full road
+  // Lane centers in world X (0..3 = oncoming left, 4..7 = forward right)
   get allLaneCenters() {
     const halfMed = this.medianWidth / 2;
     const lw = this.laneWidth;
     return [
+      -(halfMed + lw * 3.5),
       -(halfMed + lw * 2.5),
       -(halfMed + lw * 1.5),
       -(halfMed + lw * 0.5),
       halfMed + lw * 0.5,
       halfMed + lw * 1.5,
       halfMed + lw * 2.5,
+      halfMed + lw * 3.5,
     ];
+  },
+  get forwardLaneCenters() {
+    return this.allLaneCenters.slice(4);
   },
 };
 
@@ -125,38 +129,122 @@ export const EXHAUST_STYLES = [
 export const BIKES = [
   {
     id: 'apex-rr',
+    type: 'bike',
     name: 'Apex RR-1000',
     classTag: 'Superbike',
     price: 0,
     defaultLivery: 'corsa-red',
-    desc: 'Full-faired 1000cc track machine with balanced aero and crisp mid-corner composure.',
-    stats: { topSpeedKmh: 299, accel: 82, handling: 84, braking: 85 },
-    physics: { maxSpeedMs: 83.05, accelMul: 1.0, steerMul: 1.0, brakeMul: 1.0 },
+    desc: 'Full-faired 1000cc track machine with balanced aero and razor-sharp cornering.',
+    stats: { topSpeedKmh: 299, accel: 86, handling: 88, braking: 85, health: 100 },
+    physics: { maxSpeedMs: 83.05, accelMul: 1.08, steerMul: 1.12, brakeMul: 1.0, stabilityMul: 1.0, maxHealth: 100 },
     enginePitchMul: 1.0,
   },
   {
     id: 'streetfighter-vx',
+    type: 'bike',
     name: 'Streetfighter V-X',
     classTag: 'Naked Torque',
     price: 450,
     defaultLivery: 'apex-amber',
-    desc: 'Stripped trellis frame, upright bars, and explosive low-end pull built for sharp turns.',
-    stats: { topSpeedKmh: 275, accel: 92, handling: 95, braking: 89 },
-    physics: { maxSpeedMs: 76.4, accelMul: 1.14, steerMul: 1.16, brakeMul: 1.08 },
+    desc: 'Stripped trellis frame, upright bars, and explosive low-end pull for tight hairpins.',
+    stats: { topSpeedKmh: 278, accel: 94, handling: 96, braking: 89, health: 95 },
+    physics: { maxSpeedMs: 77.2, accelMul: 1.2, steerMul: 1.24, brakeMul: 1.08, stabilityMul: 0.96, maxHealth: 95 },
     enginePitchMul: 0.84,
   },
   {
     id: 'phantom-gtr',
+    type: 'bike',
     name: 'Phantom GT-R',
     classTag: 'Hyper Aero',
     price: 950,
     defaultLivery: 'cobalt-gp',
-    desc: 'Long-tail endurance hyperbike engineered for effortless top speed and carbon braking.',
-    stats: { topSpeedKmh: 332, accel: 96, handling: 88, braking: 94 },
-    physics: { maxSpeedMs: 92.2, accelMul: 1.2, steerMul: 1.05, brakeMul: 1.16 },
+    desc: 'Long-tail endurance hyperbike engineered for blistering highway speed and late braking.',
+    stats: { topSpeedKmh: 332, accel: 96, handling: 90, braking: 94, health: 110 },
+    physics: { maxSpeedMs: 92.2, accelMul: 1.24, steerMul: 1.15, brakeMul: 1.16, stabilityMul: 1.05, maxHealth: 110 },
     enginePitchMul: 1.14,
   },
+  {
+    id: 'volt-ninja',
+    type: 'bike',
+    name: 'Volt Edge EV',
+    classTag: 'Electric Sport',
+    price: 1400,
+    defaultLivery: 'track-emerald',
+    desc: 'Direct-drive electric superbike delivering instant torque and agile laser handling.',
+    stats: { topSpeedKmh: 318, accel: 99, handling: 95, braking: 92, health: 105 },
+    physics: { maxSpeedMs: 88.3, accelMul: 1.32, steerMul: 1.22, brakeMul: 1.14, stabilityMul: 1.02, maxHealth: 105 },
+    enginePitchMul: 1.32,
+  },
 ];
+
+export const CARS = [
+  {
+    id: 'vortex-gt',
+    type: 'car',
+    name: 'Vortex GT Coupe',
+    classTag: 'Sport Coupe',
+    price: 0,
+    defaultLivery: 'cobalt-gp',
+    desc: 'Wide-body rear-drive coupe with planted grip, reinforced frame, and dual hood cannons.',
+    stats: { topSpeedKmh: 282, accel: 76, handling: 78, braking: 84, health: 160 },
+    physics: { maxSpeedMs: 78.3, accelMul: 0.96, steerMul: 0.88, brakeMul: 1.04, stabilityMul: 1.5, maxHealth: 160 },
+    enginePitchMul: 0.62,
+  },
+  {
+    id: 'titan-rs',
+    type: 'car',
+    name: 'Titan RS Muscle',
+    classTag: 'Armored Muscle',
+    price: 600,
+    defaultLivery: 'stealth-carbon',
+    desc: 'Heavy-duty V8 street brawler built to shrug off enemy fire and hold rock-steady lines.',
+    stats: { topSpeedKmh: 295, accel: 82, handling: 74, braking: 86, health: 220 },
+    physics: { maxSpeedMs: 81.9, accelMul: 1.02, steerMul: 0.82, brakeMul: 1.06, stabilityMul: 1.85, maxHealth: 220 },
+    enginePitchMul: 0.52,
+  },
+  {
+    id: 'zephyr-x',
+    type: 'car',
+    name: 'Zephyr X Aero',
+    classTag: 'Track Supercar',
+    price: 1100,
+    defaultLivery: 'corsa-red',
+    desc: 'Mid-engine carbon supercar combining razor aero stability with formidable armor.',
+    stats: { topSpeedKmh: 326, accel: 88, handling: 85, braking: 94, health: 185 },
+    physics: { maxSpeedMs: 90.6, accelMul: 1.12, steerMul: 0.94, brakeMul: 1.18, stabilityMul: 1.65, maxHealth: 185 },
+    enginePitchMul: 0.72,
+  },
+  {
+    id: 'valkyrie-ev',
+    type: 'car',
+    name: 'Valkyrie EV-R',
+    classTag: 'Hyper Electric',
+    price: 1600,
+    defaultLivery: 'pearl-white',
+    desc: 'Quad-motor armored hypercar with colossal top speed, relentless stability, and heavy plating.',
+    stats: { topSpeedKmh: 342, accel: 94, handling: 86, braking: 96, health: 205 },
+    physics: { maxSpeedMs: 95.0, accelMul: 1.18, steerMul: 0.96, brakeMul: 1.22, stabilityMul: 1.8, maxHealth: 205 },
+    enginePitchMul: 0.92,
+  },
+];
+
+export const VEHICLES = [...BIKES, ...CARS];
+
+export const ENEMY_MISSION_CONFIG = {
+  targetKills: 10,
+  spawnIntervalSec: 3.1,
+  maxActiveEnemies: 6,
+  playerFireCooldownSec: 0.17,
+  playerBulletSpeedMs: 145,
+  playerBulletDamage: 34,
+  enemyMaxHealth: 100,
+  enemyFireCooldownSec: 1.85,
+  enemyBulletSpeedMs: 78,
+  enemyBulletDamage: 12,
+  enemyCollisionDamage: 20,
+  coinPerKill: 35,
+  completionBonusCoins: 350,
+};
 
 export const MISSIONS = [
   {
@@ -293,6 +381,123 @@ export const WORLD_ZONES = [
   { id: 'highway', name: 'Pacific Highway', speedLimitKmh: 120, bumpAmp: 0.01, surfaceColor: 0x2d3138 },
 ];
 
+export const RACE_CONFIG = {
+  totalLaps: 3,
+  lapLengthM: 1200, // 1.2 km per lap × 3 laps = 3.6 km race
+  countdownSec: 3,
+  minCollisionCooldown: 0.55,
+  playerSlowdownRetain: 0.68, // Collisions slow you down, never end the race
+  opponentSlowdownRetain: 0.72,
+  rewardsByRank: [250, 180, 130, 95, 75, 65, 55, 45],
+  opponents: [
+    {
+      id: 'opp-crimson',
+      name: 'Viper Red',
+      color: 0xe11d48,
+      accent: 0xfda4af,
+      suitColor: 0x261216,
+      baseSpeedMs: 56.5,
+      accelMs2: 11.4,
+      style: 'apex-hunter',
+      preferredLaneIdx: 3,
+      overtakeMarginM: 28,
+      weaveAmp: 0.25,
+      startRow: 0,
+      startSide: 0,
+    },
+    {
+      id: 'opp-cobalt',
+      name: 'Apex Blue',
+      color: 0x2563eb,
+      accent: 0x93c5fd,
+      suitColor: 0x0f172a,
+      baseSpeedMs: 54.8,
+      accelMs2: 11.0,
+      style: 'smooth-rider',
+      preferredLaneIdx: 4,
+      overtakeMarginM: 26,
+      weaveAmp: 0.14,
+      startRow: 0,
+      startSide: 1,
+    },
+    {
+      id: 'opp-lime',
+      name: 'Volt Lime',
+      color: 0x65a30d,
+      accent: 0xd9f99d,
+      suitColor: 0x172010,
+      baseSpeedMs: 53.2,
+      accelMs2: 10.8,
+      style: 'aggressive-weaver',
+      preferredLaneIdx: 5,
+      overtakeMarginM: 22,
+      weaveAmp: 0.42,
+      startRow: 1,
+      startSide: 0,
+    },
+    {
+      id: 'opp-orange',
+      name: 'Blaze GT',
+      color: 0xea580c,
+      accent: 0xfdba74,
+      suitColor: 0x23140b,
+      baseSpeedMs: 51.6,
+      accelMs2: 10.4,
+      style: 'draft-climber',
+      preferredLaneIdx: 3,
+      overtakeMarginM: 25,
+      weaveAmp: 0.22,
+      startRow: 1,
+      startSide: 1,
+    },
+    {
+      id: 'opp-pearl',
+      name: 'Ghost White',
+      color: 0xe2e8f0,
+      accent: 0x38bdf8,
+      suitColor: 0x1e293b,
+      baseSpeedMs: 50.0,
+      accelMs2: 10.1,
+      style: 'late-braker',
+      preferredLaneIdx: 4,
+      overtakeMarginM: 27,
+      weaveAmp: 0.18,
+      startRow: 2,
+      startSide: 0,
+    },
+    {
+      id: 'opp-violet',
+      name: 'Pulse Purple',
+      color: 0x9333ea,
+      accent: 0xe9d5ff,
+      suitColor: 0x1e102a,
+      baseSpeedMs: 48.2,
+      accelMs2: 9.8,
+      style: 'top-speed-demon',
+      preferredLaneIdx: 5,
+      overtakeMarginM: 24,
+      weaveAmp: 0.28,
+      startRow: 2,
+      startSide: 1,
+    },
+    {
+      id: 'opp-gold',
+      name: 'Solar Gold',
+      color: 0xd97706,
+      accent: 0xfef08a,
+      suitColor: 0x1f190c,
+      baseSpeedMs: 46.5,
+      accelMs2: 9.5,
+      style: 'steady-cruiser',
+      preferredLaneIdx: 4,
+      overtakeMarginM: 26,
+      weaveAmp: 0.12,
+      startRow: 3,
+      startSide: 0,
+    },
+  ],
+};
+
 export const BIKE_CONTROLLER_CONFIG = {
   // Forward / Reverse Speed Limits (m/s — multiply by 3.6 for km/h)
   maxSpeedMs: 83.05, // ~299 km/h forward cap
@@ -328,6 +533,7 @@ export const BIKE_CONTROLLER_CONFIG = {
     tuck: ['ShiftLeft', 'ShiftRight'],
     sharpTurn: ['KeyQ', 'KeyE'],
     horn: ['KeyH'],
+    fire: ['KeyF'],
     freeSpin: ['KeyB'],
     camera: ['KeyC'],
     time: ['KeyL'],
@@ -362,8 +568,11 @@ export const PHYSICS_CONFIG = {
 
 export const DEFAULT_SAVE = {
   garage: {
+    selectedVehicleId: 'apex-rr',
+    selectedVehicleType: 'bike',
     selectedBikeId: 'apex-rr',
     unlockedBikes: ['apex-rr'],
+    unlockedCars: ['vortex-gt'],
     liveryId: 'corsa-red',
     rimId: 'gold',
     helmetId: 'obsidian',
@@ -398,6 +607,7 @@ export function cloneDefaultSave() {
     garage: {
       ...DEFAULT_SAVE.garage,
       unlockedBikes: [...DEFAULT_SAVE.garage.unlockedBikes],
+      unlockedCars: [...DEFAULT_SAVE.garage.unlockedCars],
     },
     settings: { ...DEFAULT_SAVE.settings },
     progression: {
@@ -420,16 +630,26 @@ export function loadSaveData() {
     const r = parsed.records && typeof parsed.records === 'object' ? parsed.records : {};
 
     const validBikeIds = new Set(BIKES.map((b) => b.id));
+    const validCarIds = new Set(CARS.map((c) => c.id));
+    const validVehicleIds = new Set(VEHICLES.map((v) => v.id));
+
     const unlockedRaw = Array.isArray(g.unlockedBikes)
       ? g.unlockedBikes.filter((id) => validBikeIds.has(id))
       : [];
     if (!unlockedRaw.includes('apex-rr')) unlockedRaw.unshift('apex-rr');
     const unlockedUnique = [...new Set(unlockedRaw)];
 
-    const selectedBikeId =
-      validBikeIds.has(g.selectedBikeId) && unlockedUnique.includes(g.selectedBikeId)
-        ? g.selectedBikeId
-        : 'apex-rr';
+    const unlockedCarsRaw = Array.isArray(g.unlockedCars)
+      ? g.unlockedCars.filter((id) => validCarIds.has(id))
+      : [];
+    if (!unlockedCarsRaw.includes('vortex-gt')) unlockedCarsRaw.unshift('vortex-gt');
+    const unlockedCarsUnique = [...new Set(unlockedCarsRaw)];
+
+    const allUnlocked = new Set([...unlockedUnique, ...unlockedCarsUnique]);
+    const rawSel = g.selectedVehicleId || g.selectedBikeId;
+    const selectedVehicleId =
+      validVehicleIds.has(rawSel) && allUnlocked.has(rawSel) ? rawSel : 'apex-rr';
+    const selectedVehicleType = validCarIds.has(selectedVehicleId) ? 'car' : 'bike';
 
     const validMissionIds = new Set(MISSIONS.map((m) => m.id));
     const completedRaw = Array.isArray(p.completedMissions)
@@ -438,8 +658,11 @@ export function loadSaveData() {
 
     return {
       garage: {
-        selectedBikeId,
+        selectedVehicleId,
+        selectedVehicleType,
+        selectedBikeId: selectedVehicleId,
         unlockedBikes: unlockedUnique,
+        unlockedCars: unlockedCarsUnique,
         liveryId: LIVERIES.some((x) => x.id === g.liveryId) ? g.liveryId : DEFAULT_SAVE.garage.liveryId,
         rimId: RIM_FINISHES.some((x) => x.id === g.rimId) ? g.rimId : DEFAULT_SAVE.garage.rimId,
         helmetId: HELMET_FINISHES.some((x) => x.id === g.helmetId) ? g.helmetId : DEFAULT_SAVE.garage.helmetId,

@@ -16,6 +16,7 @@ import {
   BIKES,
   MISSIONS,
   TURN_DIFFICULTY_PRESETS,
+  RACE_CONFIG,
   loadSaveData,
   persistSaveData,
   cloneDefaultSave,
@@ -29,6 +30,7 @@ import { createTrafficSystem } from './traffic.js';
 import { createParticleSystem } from './particles.js';
 import { createBikePhysics } from './physics.js';
 import { createBikeInputController } from './controls.js';
+import { createRaceMode } from './raceMode.js';
 import { createCameraRig } from './camera.js';
 
 // ---- Software WebGL Detection (Strictly for Rendering Cost & Pacing) ----
@@ -160,6 +162,7 @@ function boot() {
   setLoadProgress(84, 'Spawning highway traffic & physics...');
 
   const traffic = createTrafficSystem(scene, textures, roadCurve);
+  const raceMode = createRaceMode(scene, roadCurve);
   const particles = createParticleSystem(scene);
   const physics = createBikePhysics(roadCurve);
   const cameraRig = createCameraRig(camera, renderer.domElement);
@@ -354,6 +357,27 @@ function boot() {
     }
   }
 
+  let activeRideMode = 'mission'; // 'mission' | 'race'
+  let countdownFlashTimer = 0;
+
+  function formatRaceClock(sec) {
+    const s = Math.max(0, sec);
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    const whole = Math.floor(rem);
+    const tenths = Math.floor((rem - whole) * 10);
+    return `${m}:${String(whole).padStart(2, '0')}.${tenths}`;
+  }
+
+  function showCountdownText(text, isGo = false) {
+    const el = $('race-countdown');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.remove('hidden', 'go');
+    if (isGo) el.classList.add('go');
+    countdownFlashTimer = isGo ? 0.78 : 0.92;
+  }
+
   function setMode(nextMode) {
     if (nextMode !== 'crashed') clearCrashTimer();
     gameMode = nextMode;
@@ -362,12 +386,28 @@ function boot() {
     $('hud-screen').classList.toggle('hidden', nextMode !== 'playing');
     $('pause-screen').classList.toggle('hidden', nextMode !== 'paused');
     $('crash-screen').classList.toggle('hidden', nextMode !== 'crashed');
+    const raceFinish = $('race-finish-screen');
+    if (raceFinish) raceFinish.classList.toggle('hidden', nextMode !== 'race-finished');
     $('settings-screen').classList.add('hidden');
+
+    const raceHud = $('race-hud');
+    const missionHud = $('hud-mission-bar');
+    const isRace = activeRideMode === 'race' && nextMode === 'playing';
+    if (raceHud) raceHud.classList.toggle('hidden', !isRace);
+    if (missionHud && isRace) missionHud.classList.add('hidden');
+    const cd = $('race-countdown');
+    if (cd && (!isRace || raceMode.state.phase !== 'countdown')) {
+      cd.classList.add('hidden');
+    }
 
     cameraRig.setAllowOrbit(nextMode === 'garage');
     updateRecordsDisplay();
     if (nextMode !== 'playing') {
       clearHeldInputs();
+    }
+    if (nextMode === 'title' || nextMode === 'garage') {
+      activeRideMode = 'mission';
+      raceMode.stopRace();
     }
   }
 
@@ -419,8 +459,66 @@ function boot() {
       world.hideCheckpoint();
     }
 
+    activeRideMode = 'mission';
+    raceMode.stopRace();
     syncMissionHud();
     setMode('playing');
+  }
+
+  function startRaceMode() {
+    clearCrashTimer();
+    if (document.activeElement && typeof document.activeElement.blur === 'function') {
+      document.activeElement.blur();
+    }
+    sound.unlock();
+    sound.playUiTick();
+    activeRideMode = 'race';
+    previewBikeId = saveData.garage.selectedBikeId;
+    bike.setBikeModel(saveData.garage.selectedBikeId);
+    physics.reset();
+    // Player starts P8 on the right lane so all 7 colorful opponents line up ahead
+    physics.state.x = 6.9;
+    physics.state.worldX = 6.9;
+    roadCurve.reset({ difficulty: 'easy', trackMode: 'race' });
+    world.resetRoad();
+    bike.root.position.set(physics.state.worldX, 0, physics.state.worldZ);
+    bike.root.rotation.y = physics.state.heading;
+    bike.leanPivot.rotation.z = 0;
+    bike.pitchPivot.position.y = 0.325;
+    bike.pitchPivot.rotation.x = 0;
+    bike.steerPivot.rotation.y = 0;
+    traffic.resetAround(physics.state.z + 9000); // Keep race track clean & fast on phones
+    world.update(physics.state.z, saveData.settings.timeOfDay, 0.016, physics.state.worldX, physics.state.worldZ);
+    currentZoneId = world.getZoneAtZ(physics.state.z).id;
+    obstacleCooldown = 0;
+    runCoins = 0;
+    lastCoinMilestone = 0;
+
+    raceMode.startRace();
+    // Place glowing Start/Finish gate at the end of Lap 1
+    world.placeCheckpoint(-RACE_CONFIG.lapLengthM);
+    showCountdownText('3', false);
+    setMode('playing');
+  }
+
+  function finishRaceMode() {
+    const rank = raceMode.state.finishRank;
+    const totalTime = raceMode.state.finishTimeSec;
+    const reward = RACE_CONFIG.rewardsByRank[rank - 1] || 45;
+    awardCoins(reward, true);
+    sound.playMissionComplete();
+
+    const posEl = $('race-finish-pos');
+    const timeEl = $('race-finish-time');
+    const coinsEl = $('race-finish-coins');
+    const subEl = $('race-finish-sub');
+    if (posEl) posEl.textContent = `${raceMode.getOrdinal(rank)} Place`;
+    if (subEl) subEl.textContent = `Finished ${raceMode.getOrdinal(rank)} out of ${raceMode.state.totalRacers} riders`;
+    if (timeEl) timeEl.textContent = formatRaceClock(totalTime);
+    if (coinsEl) coinsEl.textContent = `+${reward}`;
+
+    world.hideCheckpoint();
+    setMode('race-finished');
   }
 
   function openGarage() {
@@ -1044,8 +1142,25 @@ function boot() {
   $('btn-hud-mute').addEventListener('click', toggleMute);
   $('btn-hud-pause').addEventListener('click', pauseGame);
 
+  const raceModeBtn = $('btn-race-mode');
+  if (raceModeBtn) raceModeBtn.addEventListener('click', startRaceMode);
+  const raceRestartBtn = $('btn-race-restart');
+  if (raceRestartBtn) raceRestartBtn.addEventListener('click', startRaceMode);
+  const raceMenuBtn = $('btn-race-menu');
+  if (raceMenuBtn) {
+    raceMenuBtn.addEventListener('click', () => {
+      sound.playUiTick();
+      raceMode.stopRace();
+      world.hideCheckpoint();
+      setMode('title');
+    });
+  }
+
   $('btn-resume').addEventListener('click', resumeGame);
-  $('btn-restart').addEventListener('click', startRide);
+  $('btn-restart').addEventListener('click', () => {
+    if (activeRideMode === 'race') startRaceMode();
+    else startRide();
+  });
   $('btn-pause-garage').addEventListener('click', openGarage);
   $('btn-pause-settings').addEventListener('click', () => {
     $('pause-screen').classList.add('hidden');
@@ -1053,6 +1168,7 @@ function boot() {
   });
   $('btn-pause-menu').addEventListener('click', () => {
     sound.playUiTick();
+    raceMode.stopRace();
     world.hideCheckpoint();
     setMode('title');
   });
@@ -1171,18 +1287,75 @@ function boot() {
       const onJoint = world.isOnExpansionJoint(bs.z);
       const mission = getActiveMission();
 
-      physics.step(
-        dt,
-        held,
-        saveData.settings.sensitivity,
-        zone.bumpAmp,
-        onJoint,
-        zone.id,
-        activeBike.physics
-      );
+      const isRace = activeRideMode === 'race';
+      const inCountdown = isRace && raceMode.state.phase === 'countdown';
 
-      // Distance coin milestone rewards (+10 coins per 250m)
-      if (!bs.crashed) {
+      if (!inCountdown) {
+        physics.step(
+          dt,
+          held,
+          saveData.settings.sensitivity,
+          zone.bumpAmp,
+          onJoint,
+          zone.id,
+          activeBike.physics
+        );
+      } else {
+        // Hold bike steady on grid while allowing gentle launch rev visual feedback
+        bs.speedMs = 0;
+        bs.rpmRatio = THREE.MathUtils.damp(bs.rpmRatio, held.race ? 0.62 : 0.14, 10, dt);
+      }
+
+      if (countdownFlashTimer > 0) {
+        countdownFlashTimer -= dt;
+        if (countdownFlashTimer <= 0 && (!isRace || raceMode.state.phase !== 'countdown')) {
+          const cd = $('race-countdown');
+          if (cd) cd.classList.add('hidden');
+        }
+      }
+
+      if (isRace) {
+        const rev = raceMode.update(dt, bs);
+        if (rev.countdownFired) {
+          sound.playUiTick();
+          showCountdownText(rev.countdownText, false);
+        } else if (rev.goFired) {
+          sound.playCoinChime();
+          showCountdownText('GO!', true);
+        }
+        if (rev.collision) {
+          // Racing Mode collisions slow the bike down — NEVER end the race!
+          physics.applyDeflection(rev.collision.pushDir, RACE_CONFIG.playerSlowdownRetain, -0.95);
+          cameraRig.addTrauma(0.4);
+          sound.playScrape(0.9);
+          triggerFlash('amber');
+          particles.spawnSparkBurst(
+            rev.collision.hitPoint.x,
+            rev.collision.hitPoint.y,
+            rev.collision.hitPoint.z,
+            10,
+            Math.max(10, Math.abs(bs.speedMs))
+          );
+          showEventBanner(`Bump · ${rev.collision.opponentName}`);
+        }
+        if (rev.lapAdvanced) {
+          sound.playCoinChime();
+          world.placeCheckpoint(-(rev.newLap * RACE_CONFIG.lapLengthM));
+          showEventBanner(rev.newLap === RACE_CONFIG.totalLaps ? 'FINAL LAP!' : `Lap ${rev.newLap} / ${RACE_CONFIG.totalLaps}`);
+        }
+        // Update live Race HUD (Position, Lap, Timer)
+        const rPos = $('race-pos-val');
+        const rLap = $('race-lap-val');
+        const rTime = $('race-timer-val');
+        if (rPos) rPos.textContent = `${raceMode.getOrdinal(raceMode.state.rank)} / ${raceMode.state.totalRacers}`;
+        if (rLap) rLap.textContent = `${raceMode.state.lap} / ${raceMode.state.totalLaps}`;
+        if (rTime) rTime.textContent = formatRaceClock(raceMode.state.raceTimeSec);
+
+        if (rev.finished) {
+          finishRaceMode();
+        }
+      } else if (!bs.crashed) {
+        // Distance coin milestone rewards (+10 coins per 250m)
         const milestone = Math.floor(bs.distanceM / 250);
         if (milestone > lastCoinMilestone) {
           lastCoinMilestone = milestone;
@@ -1233,7 +1406,7 @@ function boot() {
         }
       }
 
-      if (zone.id !== currentZoneId && !bs.crashed) {
+      if (zone.id !== currentZoneId && !bs.crashed && !isRace) {
         currentZoneId = zone.id;
         showEventBanner(zone.name);
       }
@@ -1260,43 +1433,45 @@ function boot() {
         particles.spawnSparkBurst(edgeW.x, 0.55, edgeW.z, 5, bs.speedMs);
       }
 
-      // Roadside warning cone obstacle collision response
-      if (!bs.crashed && obstacleCooldown <= 0) {
+      // Roadside warning cone obstacle collision response (non-fatal slowdown in Racing Mode)
+      if (!bs.crashed && obstacleCooldown <= 0 && !inCountdown) {
         const obsHit = world.checkRoadObstacleCollision(bs.x, bs.z);
         if (obsHit && obsHit.hit) {
           obstacleCooldown = 0.4;
           const pushDir = bs.x < obsHit.x ? -1 : 1;
-          physics.applyDeflection(pushDir, 0.86, -0.75);
+          physics.applyDeflection(pushDir, isRace ? RACE_CONFIG.playerSlowdownRetain : 0.86, -0.75);
           cameraRig.addTrauma(0.32);
           sound.playScrape(0.75);
-          particles.spawnSparkBurst(obsHit.x, 0.45, obsHit.z, 8, bs.speedMs);
+          particles.spawnSparkBurst(obsHit.x, 0.45, obsHit.z, 8, Math.abs(bs.speedMs));
           showEventBanner('Obstacle Contact');
         }
       }
 
-      // Traffic AI update + directional side-swipe vs crash collision response
-      const traf = traffic.update(dt, bs.x, bs.z, bs.speedMs, !bs.crashed);
-      if (traf.collision && !bs.crashed) {
-        const c = traf.collision;
-        if (c.type === 'crash') {
-          handleCrash();
-        } else {
-          physics.applyDeflection(c.pushDir, 0.72, -1.25);
-          cameraRig.addTrauma(0.48);
-          sound.playScrape(1.0);
+      // Traffic AI update (hidden & skipped during Racing Mode for smooth mobile FPS!)
+      if (!isRace) {
+        const traf = traffic.update(dt, bs.x, bs.z, bs.speedMs, !bs.crashed);
+        if (traf.collision && !bs.crashed) {
+          const c = traf.collision;
+          if (c.type === 'crash') {
+            handleCrash();
+          } else {
+            physics.applyDeflection(c.pushDir, 0.72, -1.25);
+            cameraRig.addTrauma(0.48);
+            sound.playScrape(1.0);
+            triggerFlash('amber');
+            particles.spawnSparkBurst(c.hitPoint.x, c.hitPoint.y, c.hitPoint.z, 14, bs.speedMs);
+            showEventBanner('Side Swipe');
+          }
+        } else if (traf.nearMissCount > 0 && !bs.crashed) {
+          bs.nearMisses += traf.nearMissCount;
+          const bonus = Math.round(150 * traf.nearMissIntensity * traf.nearMissCount);
+          bs.score += bonus;
+          awardCoins(15 * traf.nearMissCount, true);
+          sound.playNearMiss(traf.nearMissIntensity);
+          cameraRig.addTrauma(0.2);
           triggerFlash('amber');
-          particles.spawnSparkBurst(c.hitPoint.x, c.hitPoint.y, c.hitPoint.z, 14, bs.speedMs);
-          showEventBanner('Side Swipe');
+          showEventBanner(`Near Miss +${bonus} · +${15 * traf.nearMissCount} Coins`);
         }
-      } else if (traf.nearMissCount > 0 && !bs.crashed) {
-        bs.nearMisses += traf.nearMissCount;
-        const bonus = Math.round(150 * traf.nearMissIntensity * traf.nearMissCount);
-        bs.score += bonus;
-        awardCoins(15 * traf.nearMissCount, true);
-        sound.playNearMiss(traf.nearMissIntensity);
-        cameraRig.addTrauma(0.2);
-        triggerFlash('amber');
-        showEventBanner(`Near Miss +${bonus} · +${15 * traf.nearMissCount} Coins`);
       }
 
       particles.update(dt, bs.worldX, bs.worldZ, Math.max(0, bs.speedMs), !bs.crashed, bs.worldYaw);

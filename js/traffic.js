@@ -274,6 +274,8 @@ export function createTrafficSystem(scene, textures, roadCurve = null) {
     return null;
   }
 
+  const halfLanes = laneCenters.length / 2; // 4 oncoming (0..3), 4 forward (4..7)
+
   for (let i = 0; i < maxPool; i++) {
     const type = fleetTypes[i % fleetTypes.length];
     const color =
@@ -286,9 +288,9 @@ export function createTrafficSystem(scene, textures, roadCurve = null) {
     const v = createVehicleMesh(type, color, textures);
     v.laneIndex =
       type === 'bus' || type === 'truck'
-        ? i % 2 === 0 ? 5 : 0
+        ? i % 2 === 0 ? laneCenters.length - 1 : 0
         : i % laneCenters.length;
-    v.isOncoming = v.laneIndex < 3;
+    v.isOncoming = v.laneIndex < halfLanes;
     v.d = laneCenters[v.laneIndex];
     v.s = 80;
     v.cruiseSpeedMs = baseSpeedFor(type, v.isOncoming);
@@ -315,15 +317,15 @@ export function createTrafficSystem(scene, textures, roadCurve = null) {
 
   function resetAround(playerZ) {
     const playerS = -playerZ;
-    const laneCursors = [70, 100, 85, 80, 120, 68];
+    const laneCursors = laneCenters.map((_, idx) => 75 + (idx % 4) * 28 + (idx >= halfLanes ? 18 : 0));
     for (let i = 0; i < vehicles.length; i++) {
       const v = vehicles[i];
       v.mesh.visible = i < activeCount;
       v.laneIndex =
         v.type === 'bus' || v.type === 'truck'
-          ? i % 2 === 0 ? 5 : 0
+          ? i % 2 === 0 ? laneCenters.length - 1 : 0
           : i % laneCenters.length;
-      v.isOncoming = v.laneIndex < 3;
+      v.isOncoming = v.laneIndex < halfLanes;
       v.d = laneCenters[v.laneIndex];
       v.cruiseSpeedMs = baseSpeedFor(v.type, v.isOncoming);
       v.speedMs = v.cruiseSpeedMs;
@@ -332,7 +334,7 @@ export function createTrafficSystem(scene, textures, roadCurve = null) {
 
       v.s = playerS + laneCursors[v.laneIndex];
       applyVehiclePose(v);
-      laneCursors[v.laneIndex] += v.halfLen * 2 + 24 + Math.random() * 20;
+      laneCursors[v.laneIndex] += v.halfLen * 2 + 34 + Math.random() * 26;
     }
   }
 
@@ -418,15 +420,15 @@ export function createTrafficSystem(scene, textures, roadCurve = null) {
       if (dsPlayer < -62 || dsPlayer > 380) {
         const isHeavy = v.type === 'bus' || v.type === 'truck';
         const laneIdx = isHeavy
-          ? v.isOncoming ? 0 : 5
+          ? v.isOncoming ? 0 : laneCenters.length - 1
           : v.isOncoming
-          ? Math.floor(Math.random() * 3)
-          : 3 + Math.floor(Math.random() * 3);
+          ? Math.floor(Math.random() * halfLanes)
+          : halfLanes + Math.floor(Math.random() * halfLanes);
 
         let spawnS = playerS + (220 + Math.random() * 140);
         for (let tries = 0; tries < 5; tries++) {
           if (hasClearSpawn(laneIdx, spawnS, v.halfLen, i)) break;
-          spawnS += v.halfLen * 2 + 22;
+          spawnS += v.halfLen * 2 + 26;
         }
         v.laneIndex = laneIdx;
         v.d = laneCenters[laneIdx];
@@ -492,5 +494,6 @@ export function createTrafficSystem(scene, textures, roadCurve = null) {
     setQuality,
     setLightBoost,
     update,
+    vehicles,
   };
 }

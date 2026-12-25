@@ -48,6 +48,18 @@ export function createRoadCurve(overrides = {}) {
   let lastTurnDir = 1;
   let sameDirStreak = 0;
   let turnIndex = 0;
+  let raceSeqIdx = 0;
+
+  // Phone-friendly Racing Mode track pattern:
+  // Mixes straights, wide gentle turns, and occasional sharp turns (NEVER back-to-back!)
+  const RACE_TRACK_PATTERN = [
+    { straight: 195, angleDeg: 28, dir: 1, radiusM: 135, isSharp: false },
+    { straight: 170, angleDeg: 34, dir: -1, radiusM: 120, isSharp: false },
+    { straight: 210, angleDeg: 78, dir: 1, radiusM: 76, isSharp: true },
+    { straight: 200, angleDeg: 26, dir: -1, radiusM: 140, isSharp: false },
+    { straight: 165, angleDeg: 38, dir: 1, radiusM: 112, isSharp: false },
+    { straight: 220, angleDeg: 86, dir: -1, radiusM: 72, isSharp: true },
+  ];
 
   function getDifficultyPreset() {
     return TURN_DIFFICULTY_PRESETS[config.difficulty] || TURN_DIFFICULTY_PRESETS.medium;
@@ -121,28 +133,35 @@ export function createRoadCurve(overrides = {}) {
    *  - 'catmull': Centripetal Catmull-Rom spline anchored on circular arc control points
    *  - 'bezier':  Exact symmetric Cubic Bezier arc (split for hairpins > 95°)
    */
-  function appendSharpTurn(angleDeg, dir, radiusM) {
+  function appendSharpTurn(angleDeg, dir, radiusM, forceSharpMeta = null) {
     const angleRad = THREE.MathUtils.degToRad(angleDeg);
     const safeMinR = Math.max(config.minSafeRadiusM, ROAD_CONFIG.totalRoadHalfWidth + 16);
-    const R = THREE.MathUtils.clamp(radiusM, safeMinR, config.maxRadiusM);
+    const R = THREE.MathUtils.clamp(radiusM, safeMinR, Math.max(config.maxRadiusM, 180));
 
     const startS = headS;
     const startX = headX;
     const startZ = headZ;
     const startH = headH;
 
-    // Estimated arc length for smooth high-res sampling (~2.2m per sample inside corners)
+    // Estimated arc length for smooth high-res sampling (~2.4m per sample inside corners)
     const approxArcLen = R * angleRad;
-    const sampleCount = Math.max(18, Math.round(approxArcLen / 2.2));
+    const sampleCount = Math.max(16, Math.round(approxArcLen / 2.4));
     const endS = startS + approxArcLen;
 
+    const isSharpCorner = forceSharpMeta === null ? angleDeg >= 55 : forceSharpMeta;
     const leadMin = config.warningLeadMinM;
     const leadMax = Math.max(leadMin + 5, config.warningLeadMaxM);
     const warnLead = Math.min(startS - 30, leadMin + rng() * (leadMax - leadMin));
     const warningS = Math.max(40, startS - Math.max(leadMin * 0.7, warnLead));
 
-    const severity = THREE.MathUtils.clamp((angleDeg - 55) / 95, 0.15, 1.0);
-    const label = angleDeg >= 120 ? 'HAIRPIN' : angleDeg >= 85 ? 'SHARP' : 'CURVE';
+    const severity = isSharpCorner ? THREE.MathUtils.clamp((angleDeg - 55) / 95, 0.25, 1.0) : 0.1;
+    const label = !isSharpCorner
+      ? 'SWEEP'
+      : angleDeg >= 120
+        ? 'HAIRPIN'
+        : angleDeg >= 85
+          ? 'SHARP'
+          : 'CURVE';
 
     const turnMeta = {
       id: turnIndex++,
@@ -155,7 +174,8 @@ export function createRoadCurve(overrides = {}) {
       radiusM: Math.round(R),
       severity,
       label,
-      warningPlaced: false,
+      isGentle: !isSharpCorner,
+      warningPlaced: !isSharpCorner, // Only place sharp-turn warning signs before actual sharp turns
     };
 
     // Circle center sits to the LEFT (-right) for left turns (+1), or RIGHT (+right) for right turns (-1)
@@ -276,13 +296,21 @@ export function createRoadCurve(overrides = {}) {
         appendStraight(200, 6);
         continue;
       }
+      if (config.trackMode === 'race') {
+        const seg = RACE_TRACK_PATTERN[raceSeqIdx % RACE_TRACK_PATTERN.length];
+        raceSeqIdx += 1;
+        appendStraight(seg.straight, 5.5);
+        appendSharpTurn(seg.angleDeg, seg.dir, seg.radiusM, seg.isSharp);
+        continue;
+      }
       const next = pickNextTurn();
       appendStraight(next.straightLen, 5.5);
-      appendSharpTurn(next.angleDeg, next.dir, next.radiusM);
+      appendSharpTurn(next.angleDeg, next.dir, next.radiusM, true);
     }
   }
 
   function reset(newOverrides = {}) {
+    config.trackMode = 'highway';
     Object.assign(config, newOverrides);
     rng = createRng(config.seed);
     nodes.length = 0;
@@ -290,6 +318,7 @@ export function createRoadCurve(overrides = {}) {
     lastTurnDir = 1;
     sameDirStreak = 0;
     turnIndex = 0;
+    raceSeqIdx = 0;
 
     // Start with a negative-S runway behind s=0 so Title/Garage orbit & traffic behind never clip
     headX = 0;
@@ -385,6 +414,7 @@ export function createRoadCurve(overrides = {}) {
   function getNextTurnInfo(s, warningDistanceM = 115) {
     for (let i = 0; i < turns.length; i++) {
       const tr = turns[i];
+      if (tr.isGentle) continue; // Only show sharp-turn warning badge before actual sharp turns
       if (tr.endS < s - 6) continue;
       const inTurn = s >= tr.startS && s <= tr.endS;
       const distToStart = tr.startS - s;

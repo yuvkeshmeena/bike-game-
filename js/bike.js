@@ -457,11 +457,12 @@ export function createSportsBike(textures, initialCustom = {}) {
   seat.rotation.x = -0.1;
   bikeBody.add(seat);
 
-  // ---- Model-Specific Bodywork Groups (3 Visually Distinct Motorcycles) ----
+  // ---- Model-Specific Bodywork Groups (4 Visually Distinct Motorcycles) ----
   const modelGroups = {
     'apex-rr': new THREE.Group(),
     'streetfighter-vx': new THREE.Group(),
     'phantom-gtr': new THREE.Group(),
+    'volt-ninja': new THREE.Group(),
   };
   Object.values(modelGroups).forEach((mg) => bikeBody.add(mg));
 
@@ -806,6 +807,312 @@ export function createSportsBike(textures, initialCustom = {}) {
   gtTaillight.position.set(0, 0.92, 1.08);
   gtGroup.add(gtTaillight);
 
+  // ==================== MODEL 4: VOLT EDGE EV (Electric Superbike) ====================
+  const evGroup = modelGroups['volt-ninja'];
+  const evGlowMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    emissive: 0x0ea5e9,
+    emissiveIntensity: 2.2,
+    roughness: 0.15,
+  });
+
+  // Sculpted wedge side aero battery pods + electric accent blades
+  for (const s of [-1, 1]) {
+    const pod = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.34, 0.72), paintPrimary);
+    pod.position.set(s * 0.21, 0.61, -0.14);
+    pod.rotation.set(0.1, s * -0.04, s * 0.08);
+    pod.castShadow = true;
+    evGroup.add(pod);
+
+    const glowStrip = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.035, 0.56), evGlowMat);
+    glowStrip.position.set(s * 0.27, 0.62, -0.16);
+    glowStrip.rotation.x = 0.16;
+    evGroup.add(glowStrip);
+
+    const winglet = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.024, 0.22), carbonMat);
+    winglet.position.set(s * 0.3, 0.72, -0.46);
+    winglet.rotation.set(0.12, s * 0.2, s * -0.1);
+    evGroup.add(winglet);
+  }
+
+  // Razor angular EV nose cowl & horizontal LED blade
+  const evNose = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.22, 0.5), paintPrimary);
+  evNose.position.set(0, 0.83, -0.58);
+  evNose.rotation.x = 0.24;
+  evNose.castShadow = true;
+  evGroup.add(evNose);
+
+  const evBladeLight = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.026, 0.03), headlightMat);
+  evBladeLight.position.set(0, 0.82, -0.83);
+  evGroup.add(evBladeLight);
+
+  const evTail = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, 0.62), paintPrimary);
+  evTail.position.set(0, 0.94, 0.68);
+  evTail.rotation.x = -0.22;
+  evGroup.add(evTail);
+
+  const evTailLight = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.026, 0.028), taillightMat);
+  evTailLight.position.set(0, 1.0, 0.99);
+  evGroup.add(evTailLight);
+
+  const evScreen = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.2, 0.02), windscreenMat);
+  evScreen.position.set(0, 1.01, -0.5);
+  evScreen.rotation.x = -0.64;
+  evGroup.add(evScreen);
+
+  // Twin compact mounted fairing gun barrels (visible in Mission of Enemies)
+  const bikeGunGroup = new THREE.Group();
+  const gunMat = new THREE.MeshStandardMaterial({ color: 0x262b33, metalness: 0.85, roughness: 0.28 });
+  for (const s of [-1, 1]) {
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.42, 8), gunMat);
+    barrel.rotation.x = Math.PI / 2;
+    barrel.position.set(s * 0.25, 0.72, -0.78);
+    bikeGunGroup.add(barrel);
+  }
+  bikeBody.add(bikeGunGroup);
+
+  // ==================== CAR CHASSIS GROUP (4 ORIGINAL CARS) ====================
+  const carRoot = new THREE.Group();
+  carRoot.position.set(0, -0.325, -0.72); // Aligned with ground y = 0 inside pitchPivot
+  carRoot.visible = false;
+  pitchPivot.add(carRoot);
+
+  const carModels = {
+    'vortex-gt': new THREE.Group(),
+    'titan-rs': new THREE.Group(),
+    'zephyr-x': new THREE.Group(),
+    'valkyrie-ev': new THREE.Group(),
+  };
+  Object.values(carModels).forEach((cm) => carRoot.add(cm));
+
+  const carGlassMat = new THREE.MeshPhysicalMaterial({
+    color: 0x0e1826,
+    metalness: 0.65,
+    roughness: 0.08,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.04,
+  });
+
+  const carWheelSets = {};
+  function addCarWheels(modelId, wheelR, width, trackX, frontZ, rearZ) {
+    const frontPivots = [];
+    const frontSpin = [];
+    const rearSpin = [];
+    const tireGeo = new THREE.CylinderGeometry(wheelR, wheelR, width, 20);
+    tireGeo.rotateZ(Math.PI / 2);
+    const rimGeo = new THREE.CylinderGeometry(wheelR * 0.64, wheelR * 0.64, width + 0.02, 12);
+    rimGeo.rotateZ(Math.PI / 2);
+
+    for (const sz of [frontZ, rearZ]) {
+      const isFront = sz === frontZ;
+      for (const sx of [-1, 1]) {
+        const pivot = new THREE.Group();
+        pivot.position.set(sx * trackX, wheelR, sz);
+        const spin = new THREE.Group();
+        const tire = new THREE.Mesh(tireGeo, tireMat);
+        tire.castShadow = true;
+        tire.receiveShadow = true;
+        const rim = new THREE.Mesh(rimGeo, rimMat);
+        spin.add(tire, rim);
+        // Spoke accent bar so rotation is clearly visible
+        const spoke = new THREE.Mesh(new THREE.BoxGeometry(width + 0.03, wheelR * 1.15, 0.045), rimMat);
+        spin.add(spoke);
+        pivot.add(spin);
+        carModels[modelId].add(pivot);
+        if (isFront) {
+          frontPivots.push(pivot);
+          frontSpin.push(spin);
+        } else {
+          rearSpin.push(spin);
+        }
+      }
+    }
+    carWheelSets[modelId] = { frontPivots, frontSpin, rearSpin };
+  }
+
+  function addCarCannons(group, xOffset, yPos, zPos) {
+    for (const s of [-1, 1]) {
+      const mount = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.09, 0.24), darkEngineMat);
+      mount.position.set(s * xOffset, yPos, zPos + 0.14);
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.032, 0.62, 10), gunMat);
+      barrel.rotation.x = Math.PI / 2;
+      barrel.position.set(s * xOffset, yPos + 0.02, zPos - 0.18);
+      group.add(mount, barrel);
+    }
+  }
+
+  function addCarLights(group, w, hlY, hlZ, tlY, tlZ, fullBlade = false) {
+    if (fullBlade) {
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(w * 0.88, 0.06, 0.08), headlightMat);
+      hl.position.set(0, hlY, hlZ);
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(w * 0.9, 0.075, 0.08), taillightMat);
+      tl.position.set(0, tlY, tlZ);
+      group.add(hl, tl);
+    } else {
+      for (const s of [-1, 1]) {
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.11, 0.08), headlightMat);
+        hl.position.set(s * (w * 0.34), hlY, hlZ);
+        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.11, 0.08), taillightMat);
+        tl.position.set(s * (w * 0.34), tlY, tlZ);
+        group.add(hl, tl);
+      }
+    }
+  }
+
+  // ---- CAR 1: VORTEX GT COUPE (Free Balanced Sport Coupe) ----
+  {
+    const g = carModels['vortex-gt'];
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.52, 4.45), paintPrimary);
+    base.position.set(0, 0.54, 0);
+    base.castShadow = true;
+    base.receiveShadow = true;
+    g.add(base);
+
+    const splitter = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.08, 0.45), carbonMat);
+    splitter.position.set(0, 0.28, -2.08);
+    g.add(splitter);
+
+    const hoodStripe = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.02, 4.38), paintAccent);
+    hoodStripe.position.set(0, 0.81, 0);
+    g.add(hoodStripe);
+
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.48, 2.05), carGlassMat);
+    cabin.position.set(0, 1.01, 0.15);
+    cabin.castShadow = true;
+    g.add(cabin);
+
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 1.38), paintPrimary);
+    roof.position.set(0, 1.26, 0.18);
+    g.add(roof);
+
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.06, 0.26), carbonMat);
+    wing.position.set(0, 0.96, 2.04);
+    for (const s of [-1, 1]) {
+      const strut = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.18, 0.18), darkEngineMat);
+      strut.position.set(s * 0.52, 0.87, 2.02);
+      g.add(strut);
+    }
+    g.add(wing);
+    addCarLights(g, 1.94, 0.62, -2.23, 0.64, 2.23, false);
+    addCarCannons(g, 0.58, 0.84, -1.65);
+    addCarWheels('vortex-gt', 0.34, 0.26, 0.96, -1.36, 1.36);
+  }
+
+  // ---- CAR 2: TITAN RS MUSCLE (Heavy Armored V8 Muscle) ----
+  {
+    const g = carModels['titan-rs'];
+    const base = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.64, 4.72), paintPrimary);
+    base.position.set(0, 0.61, 0);
+    base.castShadow = true;
+    base.receiveShadow = true;
+    g.add(base);
+
+    const bullBar = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.24, 0.18), darkEngineMat);
+    bullBar.position.set(0, 0.44, -2.42);
+    g.add(bullBar);
+
+    const blower = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.22, 0.72), chromeMat);
+    blower.position.set(0, 1.0, -1.25);
+    g.add(blower);
+
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.025, 4.66), paintAccent);
+    stripe.position.set(0, 0.94, 0);
+    g.add(stripe);
+
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.5, 2.15), carGlassMat);
+    cabin.position.set(0, 1.13, 0.25);
+    cabin.castShadow = true;
+    g.add(cabin);
+
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.1, 1.65), paintSecondary);
+    roof.position.set(0, 1.39, 0.25);
+    g.add(roof);
+
+    const armorSide = new THREE.Mesh(new THREE.BoxGeometry(2.18, 0.22, 3.1), darkEngineMat);
+    armorSide.position.set(0, 0.42, 0);
+    g.add(armorSide);
+
+    const spoiler = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.1, 0.24), paintAccent);
+    spoiler.position.set(0, 1.06, 2.24);
+    g.add(spoiler);
+
+    addCarLights(g, 2.08, 0.68, -2.37, 0.7, 2.37, false);
+    addCarCannons(g, 0.68, 0.96, -1.78);
+    addCarWheels('titan-rs', 0.38, 0.3, 1.03, -1.48, 1.48);
+  }
+
+  // ---- CAR 3: ZEPHYR X AERO (Low Mid-Engine Track Supercar) ----
+  {
+    const g = carModels['zephyr-x'];
+    const base = new THREE.Mesh(new THREE.BoxGeometry(2.06, 0.44, 4.58), paintPrimary);
+    base.position.set(0, 0.46, 0);
+    base.castShadow = true;
+    base.receiveShadow = true;
+    g.add(base);
+
+    const noseSlope = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.26, 1.25), paintPrimary);
+    noseSlope.position.set(0, 0.52, -1.75);
+    noseSlope.rotation.x = 0.16;
+    g.add(noseSlope);
+
+    const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.86, 18, 12), carGlassMat);
+    canopy.scale.set(0.95, 0.5, 1.42);
+    canopy.position.set(0, 0.88, -0.05);
+    g.add(canopy);
+
+    for (const s of [-1, 1]) {
+      const intake = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.28, 1.05), carbonMat);
+      intake.position.set(s * 0.96, 0.56, 0.45);
+      g.add(intake);
+      const wingEnd = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.36, 0.42), paintAccent);
+      wingEnd.position.set(s * 1.01, 1.02, 2.02);
+      g.add(wingEnd);
+    }
+
+    const gtWing = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.06, 0.36), carbonMat);
+    gtWing.position.set(0, 1.08, 2.02);
+    g.add(gtWing);
+
+    addCarLights(g, 2.06, 0.48, -2.3, 0.56, 2.3, false);
+    addCarCannons(g, 0.62, 0.72, -1.85);
+    addCarWheels('zephyr-x', 0.34, 0.28, 1.02, -1.42, 1.44);
+  }
+
+  // ---- CAR 4: VALKYRIE EV-R (Futuristic Armored Hypercar) ----
+  {
+    const g = carModels['valkyrie-ev'];
+    const base = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.48, 4.72), paintPrimary);
+    base.position.set(0, 0.5, 0);
+    base.castShadow = true;
+    base.receiveShadow = true;
+    g.add(base);
+
+    const lowerCarbon = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.14, 4.6), carbonMat);
+    lowerCarbon.position.set(0, 0.28, 0);
+    g.add(lowerCarbon);
+
+    const cabin = new THREE.Mesh(new THREE.SphereGeometry(0.92, 20, 14), carGlassMat);
+    cabin.scale.set(0.98, 0.48, 1.56);
+    cabin.position.set(0, 0.9, -0.05);
+    g.add(cabin);
+
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.38, 1.15), paintAccent);
+    fin.position.set(0, 1.05, 1.45);
+    g.add(fin);
+
+    const evStrip = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.04, 2.5), evGlowMat);
+    evStrip.position.set(0, 0.42, 0);
+    g.add(evStrip);
+
+    const haloWing = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.06, 0.3), carbonMat);
+    haloWing.position.set(0, 1.02, 2.15);
+    g.add(haloWing);
+
+    addCarLights(g, 2.1, 0.54, -2.37, 0.62, 2.37, true);
+    addCarCannons(g, 0.66, 0.78, -1.9);
+    addCarWheels('valkyrie-ev', 0.36, 0.28, 1.04, -1.46, 1.46);
+  }
+
   // Cockpit TFT Digital Dash
   const dashHousing = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.1, 0.025), darkEngineMat);
   dashHousing.position.set(0, 0.955, -0.45);
@@ -1085,19 +1392,68 @@ export function createSportsBike(textures, initialCustom = {}) {
     taillightMat.emissiveIntensity = isBraking ? 4.2 : 1.5;
   }
 
+  let activeVehicleId = 'apex-rr';
+  let activeIsCar = false;
+
   function setBikeModel(id) {
+    if (carModels[id]) {
+      activeVehicleId = id;
+      activeIsCar = true;
+      bikeBody.visible = false;
+      carRoot.visible = true;
+      Object.entries(carModels).forEach(([key, group]) => {
+        group.visible = key === id;
+      });
+      contactShadow.scale.set(1.65, 1.92, 1);
+      headlightSpot.position.set(0, 0.66, -2.2);
+      headlightSpot.target.position.set(0, 0.0, -22);
+      if (headlightSpot.parent !== carRoot) {
+        carRoot.add(headlightSpot);
+        carRoot.add(headlightSpot.target);
+      }
+      return;
+    }
+
     const valid = modelGroups[id] ? id : 'apex-rr';
+    activeVehicleId = valid;
+    activeIsCar = false;
+    bikeBody.visible = true;
+    carRoot.visible = false;
     Object.entries(modelGroups).forEach(([key, group]) => {
       group.visible = key === valid;
     });
+    contactShadow.scale.set(1, 1, 1);
+    headlightSpot.position.set(0, 0.82, -0.82);
+    headlightSpot.target.position.set(0, 0.0, -18);
+    if (headlightSpot.parent !== bikeBody) {
+      bikeBody.add(headlightSpot);
+      bikeBody.add(headlightSpot.target);
+    }
+  }
+
+  function syncWheelMotion(frontSpin, rearSpin, steerAngle) {
+    frontWheel.rotation.x = -frontSpin;
+    rearWheel.rotation.x = -rearSpin;
+    steerPivot.rotation.y = steerAngle;
+    const set = carWheelSets[activeVehicleId];
+    if (set) {
+      for (const s of set.frontSpin) s.rotation.x = -frontSpin;
+      for (const s of set.rearSpin) s.rotation.x = -rearSpin;
+      for (const p of set.frontPivots) p.rotation.y = steerAngle * 1.15;
+    }
+  }
+
+  function setGunVisible(visible) {
+    bikeGunGroup.visible = Boolean(visible);
   }
 
   // Apply initial customization
-  setBikeModel(initialCustom.selectedBikeId || 'apex-rr');
+  setBikeModel(initialCustom.selectedVehicleId || initialCustom.selectedBikeId || 'apex-rr');
   setLivery(initialCustom.liveryId || 'corsa-red');
   setRimFinish(initialCustom.rimId || 'gold');
   setHelmetFinish(initialCustom.helmetId || 'obsidian');
   setExhaustStyle(initialCustom.exhaustId || 'akra');
+  setGunVisible(true);
 
   return {
     root,
@@ -1110,11 +1466,16 @@ export function createSportsBike(textures, initialCustom = {}) {
     riderGroup,
     headlightSpot,
     setBikeModel,
+    setVehicleModel: setBikeModel,
     setLivery,
     setRimFinish,
     setHelmetFinish,
     setExhaustStyle,
     setHeadlightIntensity,
     setBrakingLight,
+    syncWheelMotion,
+    setGunVisible,
+    isCar: () => activeIsCar,
+    getVehicleId: () => activeVehicleId,
   };
 }

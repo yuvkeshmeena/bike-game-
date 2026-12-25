@@ -56,12 +56,12 @@ export function createTextureLibrary(maxAnisotropy = 8) {
       ctx.fillRect(x, y, rand() > 0.7 ? 2 : 1, rand() > 0.7 ? 2 : 1);
     }
 
-    // Dark tire wear streaks along Z axis
+    // Dark tire wear streaks along Z axis (4 lanes per carriageway)
     ctx.fillStyle = 'rgba(18,20,24,0.22)';
-    for (let lane = 0; lane < 3; lane++) {
-      const cx = (lane + 0.5) * (512 / 3);
-      ctx.fillRect(cx - 26, 0, 14, 512);
-      ctx.fillRect(cx + 12, 0, 14, 512);
+    for (let lane = 0; lane < 4; lane++) {
+      const cx = (lane + 0.5) * (512 / 4);
+      ctx.fillRect(cx - 22, 0, 12, 512);
+      ctx.fillRect(cx + 10, 0, 12, 512);
     }
 
     // Fine longitudinal sealing cracks
@@ -91,12 +91,12 @@ export function createTextureLibrary(maxAnisotropy = 8) {
       ctx.fillStyle = `rgb(${v},${v},${v})`;
       ctx.fillRect(rand() * 256, rand() * 256, 2, 2);
     }
-    // Slightly smoother polished tire tracks
+    // Slightly smoother polished tire tracks (4 lanes per carriageway)
     ctx.fillStyle = 'rgba(120,120,120,0.45)';
-    for (let lane = 0; lane < 3; lane++) {
-      const cx = (lane + 0.5) * (256 / 3);
-      ctx.fillRect(cx - 14, 0, 8, 256);
-      ctx.fillRect(cx + 6, 0, 8, 256);
+    for (let lane = 0; lane < 4; lane++) {
+      const cx = (lane + 0.5) * (256 / 4);
+      ctx.fillRect(cx - 12, 0, 7, 256);
+      ctx.fillRect(cx + 5, 0, 7, 256);
     }
     return register(finishTexture(canvas, { colorSpace: THREE.NoColorSpace, anisotropy: maxAnisotropy, repeat: [1, 8] }));
   })();
